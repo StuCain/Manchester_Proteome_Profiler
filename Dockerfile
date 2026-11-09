@@ -1,6 +1,6 @@
 
 # Base image with R, Shiny Server, and tidyverse preinstalled
-FROM rocker/shiny-verse:4.5.0
+FROM rocker/shiny-verse:4.5.3
 
 # ---- Metadata Labels ----
 LABEL org.opencontainers.image.title="Manchester Proteome Profiler"
@@ -18,20 +18,29 @@ RUN apt-get update && apt-get install -y --no-install-recommends     sudo     pa
 # ---- CRAN package installation ----
 RUN Rscript -e 'install.packages(c("devtools", "tidyverse", "ggrepel", "httr", "rjson", "mvtnorm", "tmvtnorm", "DT", "BiocManager", "shiny", "shinyalert", "shinydashboard", "shinyjs", "svglite", "shinyBS", "shinyWidgets", "shinycssloaders", "shiny.info", "circlize", "data.table", "scales", "gridtext", "waiter", "shinythemes", "RColorBrewer", "readxl", "rmarkdown", "tinytex", "assertthat", "fdrtool", "promises", "future", "ggtangle", "tidygraph", "ggraph"), dependencies=TRUE)'
 
+# ---- Set Bioconductor version ----
+RUN Rscript -e "BiocManager::install(version='3.21', ask=FALSE)"
+
 # ---- Bioconductor package installation ----
-RUN Rscript -e "BiocManager::install(c('DEP', 'ComplexHeatmap', 'EnhancedVolcano', 'org.Hs.eg.db', 'org.Mm.eg.db', 'HDO.db', 'VennDetail', 'clusterProfiler', 'QFeatures', 'org.At.tair.db', 'org.Xl.eg.db', 'STRINGdb'), ask=FALSE, dependencies=TRUE)"
+RUN Rscript -e "BiocManager::install('DEP')"
+
+RUN Rscript -e "BiocManager::install(c('ComplexHeatmap', 'EnhancedVolcano', 'org.Hs.eg.db', 'org.Mm.eg.db', 'HDO.db', 'VennDetail', 'clusterProfiler', 'QFeatures', 'org.At.tair.db', 'org.Xl.eg.db', 'STRINGdb'), version='3.21', ask=FALSE, dependencies=TRUE)"
+
 RUN Rscript -e "BiocManager::install('preprocessCore', configure.args='--disable-threading', force=TRUE, update=TRUE, type='source')"
 
 # ---- GitHub installs ----
 RUN Rscript -e 'devtools::install_github("npjc/biogridr")'
 RUN Rscript -e 'devtools::install_github("guokai8/VennDetail")'
 
+# ---- Check Bioconductor package compatibility ----
+RUN Rscript -e "cat('R:', R.version.string, '\n'); cat('Bioconductor:', as.character(BiocManager::version()), '\n'); BiocManager::valid()"
+
 # ---- TinyTeX installation ----
 RUN Rscript -e "install.packages('tinytex', repos='https://cloud.r-project.org'); tinytex::install_tinytex(force = TRUE)"
 ENV PATH="/root/.TinyTeX/bin/x86_64-linux:$PATH"
 RUN tlmgr update --self
 RUN Rscript -e "tinytex::is_tinytex()"
-RUN tlmgr install sourcesanspro ly1 bookmark
+#RUN tlmgr install sourcesanspro ly1 bookmark
 RUN cp -r /root/.TinyTeX /home/shiny
 
 # ---- Clean up default index and copy app ----
