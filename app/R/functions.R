@@ -4,7 +4,7 @@
 #design file. The DEP package is used to calculate foldchange values, which can be filtered using Cutoff values.
 #The complexHeatmap package is used to render heatmaps, and the clusters are then analysed by clusterprofiler
 
-Version = 5.21
+Version = 5.3
 
 
 set.seed(123) #random seed to give consistent kmeans clustering
@@ -377,8 +377,66 @@ test_diff_custom <-function (se, type = c("control", "all", "manual"), control =
 
 
 ####p.Val function####
+#add rejections with positive only values
+
+add_rejections_custom<-function (diff, alpha = 0.05, lfc = 1, positive = FALSE) 
+{
+  if (is.integer(alpha)) 
+    alpha <- as.numeric(alpha)
+  if (is.integer(lfc)) 
+    lfc <- as.numeric(lfc)
+  assertthat::assert_that(inherits(diff, "SummarizedExperiment"), 
+                          is.numeric(alpha), length(alpha) == 1, is.numeric(lfc), 
+                          length(lfc) == 1)
+  row_data <- rowData(diff, use.names = FALSE) %>% as.data.frame()
+  if (any(!c("name", "ID") %in% colnames(row_data))) {
+    stop("'name' and/or 'ID' columns are not present in '", 
+         deparse(substitute(diff)), "'\nRun make_unique() and make_se() to obtain the required columns", 
+         call. = FALSE)
+  }
+  if (length(grep("_p.adj|_diff", colnames(row_data))) < 1) {
+    stop("'[contrast]_diff' and/or '[contrast]_p.adj' columns are not present in '", 
+         deparse(substitute(diff)), "'\nRun test_diff() to obtain the required columns", 
+         call. = FALSE)
+  }
+  cols_p <- grep("_p.adj", colnames(row_data))
+  cols_diff <- grep("_diff", colnames(row_data))
+  
+  if (length(cols_p) == 1) {
+    if (positive){
+      rowData(diff)$significant <- row_data[, cols_p] <= alpha & 
+        row_data[, cols_diff] >= lfc}else{
+          rowData(diff)$significant <- row_data[, cols_p] <= alpha & 
+            abs(row_data[, cols_diff]) >= lfc
+        }
+    rowData(diff)$contrast_significant <- rowData(diff, use.names = FALSE)$significant
+    colnames(rowData(diff))[ncol(rowData(diff, use.names = FALSE))] <- gsub("p.adj", 
+                                                                            "significant", colnames(row_data)[cols_p])
+  }
+  if (length(cols_p) > 1) {
+    p_reject <- row_data[, cols_p] <= alpha
+    p_reject[is.na(p_reject)] <- FALSE
+    if (positive){
+      diff_reject <- row_data[, cols_diff] >= lfc
+    }else{
+      diff_reject <- abs(row_data[, cols_diff]) >= lfc
+    }
+    diff_reject[is.na(diff_reject)] <- FALSE
+    sign_df <- p_reject & diff_reject
+    sign_df <- cbind(sign_df, significant = apply(sign_df, 
+                                                  1, function(x) any(x)))
+    colnames(sign_df) <- gsub("_p.adj", "_significant", colnames(sign_df))
+    sign_df <- cbind(name = row_data$name, as.data.frame(sign_df))
+    rowData(diff) <- merge(rowData(diff, use.names = FALSE), 
+                           sign_df, by = "name")
+  }
+  return(diff)
+}
+
+
+
 #add rejections function using pVal instead of padj
-add_rejections_pval<-function (diff, alpha = 0.05, lfc = 1) 
+add_rejections_pval<-function (diff, alpha = 0.05, lfc = 1, positive = FALSE) 
 {
   if (is.integer(alpha)) 
     alpha <- as.numeric(alpha)
@@ -401,9 +459,14 @@ add_rejections_pval<-function (diff, alpha = 0.05, lfc = 1)
   }
   cols_p <- grep("_p.val", colnames(row_data))
   cols_diff <- grep("_diff", colnames(row_data))
+  
   if (length(cols_p) == 1) {
-    rowData(diff)$significant <- row_data[, cols_p] <= alpha & 
-      abs(row_data[, cols_diff]) >= lfc
+    if (positive){
+      rowData(diff)$significant <- row_data[, cols_p] <= alpha & 
+        row_data[, cols_diff] >= lfc}else{
+          rowData(diff)$significant <- row_data[, cols_p] <= alpha & 
+            abs(row_data[, cols_diff]) >= lfc
+        }
     rowData(diff)$contrast_significant <- rowData(diff, use.names = FALSE)$significant
     colnames(rowData(diff))[ncol(rowData(diff, use.names = FALSE))] <- gsub("p.val", 
                                                                             "significant", colnames(row_data)[cols_p])
@@ -411,7 +474,11 @@ add_rejections_pval<-function (diff, alpha = 0.05, lfc = 1)
   if (length(cols_p) > 1) {
     p_reject <- row_data[, cols_p] <= alpha
     p_reject[is.na(p_reject)] <- FALSE
-    diff_reject <- abs(row_data[, cols_diff]) >= lfc
+    if (positive){
+      diff_reject <- row_data[, cols_diff] >= lfc
+    }else{
+      diff_reject <- abs(row_data[, cols_diff]) >= lfc
+    }
     diff_reject[is.na(diff_reject)] <- FALSE
     sign_df <- p_reject & diff_reject
     sign_df <- cbind(sign_df, significant = apply(sign_df, 
@@ -426,25 +493,25 @@ add_rejections_pval<-function (diff, alpha = 0.05, lfc = 1)
 
 ####Significance Count Functions####
 #Using p.adj
-signif_count <- function( df, max_cutoff=20 ) {
+signif_count <- function( df, max_cutoff=20, positive = FALSE ) {
   sig_count_0.05<-vector(mode="numeric")
   sig_count_0.1<-vector(mode="numeric")
   sig_count_0.5<-vector(mode="numeric")
   
   for (i in 1:20) {
-    dep_i<-add_rejections(df, 0.05, log2(i))
+    dep_i<-add_rejections_custom(df, 0.05, log2(i), positive)
     sig_count_0.05[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
   }
   for (i in 1:20) {
-    dep_i<-add_rejections(df, 0.1, log2(i))
+    dep_i<-add_rejections_custom(df, 0.1, log2(i), positive)
     sig_count_0.1[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
   }
   for (i in 1:20) {
-    dep_i<-add_rejections(df, 0.5, log2(i))
+    dep_i<-add_rejections_custom(df, 0.5, log2(i), positive)
     sig_count_0.5[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
@@ -468,25 +535,25 @@ signif_count <- function( df, max_cutoff=20 ) {
 }
 
 #Using p.adj
-signif_count_pval <- function( df, max_cutoff=20 ) {
+signif_count_pval <- function( df, max_cutoff=20, positive = FALSE ) {
   sig_count_0.05<-vector(mode="numeric")
   sig_count_0.1<-vector(mode="numeric")
   sig_count_0.5<-vector(mode="numeric")
   
   for (i in 1:20) {
-    dep_i<-add_rejections_pval(df, 0.05, log2(i))
+    dep_i<-add_rejections_pval(df, 0.05, log2(i), positive)
     sig_count_0.05[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
   }
   for (i in 1:20) {
-    dep_i<-add_rejections_pval(df, 0.1, log2(i))
+    dep_i<-add_rejections_pval(df, 0.1, log2(i), positive)
     sig_count_0.1[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
   }
   for (i in 1:20) {
-    dep_i<-add_rejections_pval(df, 0.5, log2(i))
+    dep_i<-add_rejections_pval(df, 0.5, log2(i), positive)
     sig_count_0.5[i]<-dep_i %>%
       .[SummarizedExperiment::rowData(.)$significant, ] %>%
       nrow()
@@ -2166,10 +2233,11 @@ plot_enhanced_volcano <- function(data_results, clu_df, comp_pick,  FC=2, pVal=0
   }
   name1 <- gsub("_vs_.*", "", comp_pick)
   name2 <- gsub(".*_vs_", "", comp_pick)
-  enh_vol<- enh_vol + geom_text(data = data.frame(), aes(x = c(Inf, -Inf), y = c(-Inf, -Inf), 
-                                                                     hjust = c(1, 0), vjust = c(-1, -1), label = c(name1, name2),  
-                                                                     fontface = "bold"))
-  
+  enh_vol <- enh_vol + geom_text(data = data.frame(), 
+                                 aes(x = c(Inf, -Inf), y = c(-Inf, -Inf), 
+                                     hjust = c(1, 0), vjust = c(-1, -1), 
+                                     label = c(name1, name2)),  
+                                 fontface = "bold", size = 4)  
   return(enh_vol)
 }
 
@@ -2474,9 +2542,11 @@ plot_enhanced_volcano_dep<- function(data_results, comp_pick,  FC=2, pVal=0.05, 
   }
   name1 <- gsub("_vs_.*", "", comp_pick)
   name2 <- gsub(".*_vs_", "", comp_pick)
-  enh_vol<- enh_vol + geom_text(data = data.frame(), aes(x = c(Inf, -Inf), y = c(-Inf, -Inf), 
-                                                         hjust = c(1, 0), vjust = c(-1, -1), label = c(name1, name2),  
-                                                         fontface = "bold"))
+  enh_vol <- enh_vol + geom_text(data = data.frame(), 
+                                 aes(x = c(Inf, -Inf), y = c(-Inf, -Inf), 
+                                     hjust = c(1, 0), vjust = c(-1, -1), 
+                                     label = c(name1, name2)),  
+                                 fontface = "bold", size = 4)
   
   return(enh_vol)
 }

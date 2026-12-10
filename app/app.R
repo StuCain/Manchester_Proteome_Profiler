@@ -52,7 +52,7 @@ library(STRINGdb)
 #library(MSnbase)
 #library(assertthat)
 source("R/functions.R")
-mpp_version <- "1.3.0"
+mpp_version <- "1.4.0"
 
 # Force Shiny to use ragg device
 #options(shiny.graphics.device = function(...) ragg::agg_png(..., res = 150))
@@ -323,6 +323,7 @@ ui <- fluidPage(
         box(numericInput("lfc",
                          "Fold change",
                          min = 0, max = 32, value = 2),
+            checkboxInput("fc_positive", "+Ve FC", FALSE),
             width = 1, height = 140),
         infoBoxOutput("significantBox"), #shows number of Sig. Proteins
         conditionalPanel(
@@ -343,8 +344,9 @@ ui <- fluidPage(
                            min = 0.0001, max = 0.1, value = 0.05),
               width = 1, height = 140),
           box(numericInput("lfc2",
-                           "Fold change (Comp2)",
+                           "FC (Comp2)",
                            min = 0, max = 32, value = 2),
+              checkboxInput("fc_positive2", "+Ve FC", FALSE),
               width = 1, height = 140),
         ),
         conditionalPanel(
@@ -3040,9 +3042,9 @@ server <- shinyServer(function(input, output, session) {
     pthr <- debounced_p()
     
     dep_res <- if (isTRUE(input$pval_use)) {
-      add_rejections_pval(res, pthr, lfc)
+      add_rejections_pval(res, pthr, lfc, input$fc_positive)
     } else {
-      DEP::add_rejections(res, pthr, lfc)
+      add_rejections_custom(res, pthr, lfc, input$fc_positive)
     }
     
     return(dep_res)
@@ -3057,9 +3059,9 @@ server <- shinyServer(function(input, output, session) {
     pthr <- debounced_p2()
     
     dep_res <- if (isTRUE(input$pval_use)) {
-      add_rejections_pval(res, pthr, lfc)
+      add_rejections_pval(res, pthr, lfc, input$fc_positive2)
     } else {
-      DEP::add_rejections(res, pthr, lfc)
+      add_rejections_custom(res, pthr, lfc, input$fc_positive2)
     }
     
     return(dep_res)
@@ -3961,14 +3963,14 @@ server <- shinyServer(function(input, output, session) {
     #Significance Plot
     signif_plot_input <- reactive({
       if(input$pval_use == FALSE){
-        signif_count(df(), max_cutoff = input$max_cutoff)
-      }else{signif_count_pval(df(), max_cutoff = input$max_cutoff)}
+        signif_count(df(), max_cutoff = input$max_cutoff, positive = input$fc_positive )
+      }else{signif_count_pval(df(), max_cutoff = input$max_cutoff, positive = input$fc_positive)}
     })
     
     signif_plot_input2 <- reactive({
       if(input$pval_use == FALSE){
-        signif_count(df2(), input$max_cutoff2)
-      }else{signif_count_pval(df2(), input$max_cutoff2)}
+        signif_count(df2(), max_cutoff=input$max_cutoff2, input$fc_positive2)
+      }else{signif_count_pval(df2(), input$max_cutoff2, input$fc_positive2)}
     })
     
     
@@ -6197,6 +6199,8 @@ server <- shinyServer(function(input, output, session) {
                          lfq_type2 = input$lfq_type2,
                          thr = input$thr,
                          pval_use = input$pval_use,
+                         fc_positive = input$fc_positive,
+                         fc_positive2 = input$fc_positive2,
                          p = input$p,
                          lfc = input$lfc,
                          p2 = input$p2,

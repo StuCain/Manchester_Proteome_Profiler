@@ -13,6 +13,8 @@ params:
   lfq_type2: NA
   thr: NA
   pval_use: NA
+  fc_positive: NA
+  fc_positive2: NA
   p: NA
   lfc: NA
   p2: NA
@@ -105,6 +107,11 @@ header-includes:
    - \usepackage[default]{sourcesanspro}
    - \usepackage[T1]{fontenc}
 mainfont: SourceSansPro
+  - \usepackage{tgheros}
+  - \renewcommand{\familydefault}{\sfdefault}
+  - \usepackage[T1]{fontenc}
+
+#mainfont: SourceSansPro
 geometry: margin=0.25in
 
 output: 
@@ -202,7 +209,7 @@ knitr::include_graphics("app_logo.png")
 # Manchester Proteome Profiler Report (Medium)
 ## `r format(Sys.time(), '%d %B, %Y')`
 
-Version:0.7.1
+Version:0.7.3
 
 ## Method details
  
@@ -290,6 +297,7 @@ if (params$data_mode == TRUE && params$data_type2 == "FragPipe"){exp_text2<-past
 if (params$data_mode == TRUE && params$data_type2 == "FragPipe" && params$exp2 == "LFQ"){lfq_int_text2<-paste0 ("* Intensity Type = \\textbf{", params$lfq_type, "}")}else{lfq_int_text2<-""}
 if (params$data_mode == FALSE){comp_type_text<- paste0 ("* Comparison Type= \\textbf{", params$comp_type, "}")}else{comp_type_text<-"* Comparison Type= \\textbf{Two Datasets}"}
 if (params$data_mode == TRUE | params$comp_type == "2 Rounds of comparisons"){lfc2_text<-paste0 ("* Fold change cut-off 2 >= \\textbf{", params$lfc2, "}")}else{lfc2_text<-""}
+if (params$data_mode == TRUE | params$comp_type == "2 Rounds of comparisons"){positive2_text<-paste0 ("* Use positive FC = \\textbf{", params$fc_positive2, "}")}else{positive2_text<-""}
 if (params$pval_use == FALSE){p_text<-paste0 ("* Adjusted _p-value_ cut-off <= \\textbf{", params$p, "}")} else {p_text<-paste0 ("* _p-value_ cut-off <= \\textbf{", params$p, "}")}
 if (params$data_mode == TRUE | params$comp_type == "2 Rounds of comparisons"){if (params$pval_use == FALSE){p2_text<-paste0 ("* Adjusted _p-value_ cut-off 2 <= \\textbf{", params$p2, "}")
 } else {p2_text<-paste0 ("* _p-value_ cut-off 2 <= \\textbf{", params$p2, "}")
@@ -324,8 +332,10 @@ The result output from `r params$data_type`  contains \textbf{`r nrow(params$dat
 `r comp_type_text`
 `r comp_data_text`
 * Fold change cut-off >= \textbf{`r params$lfc`}
+* Use positive FC = \textbf{`r params$fc_positive`} 
 `r p_text`
 `r lfc2_text`
+`r positive2_text`
 `r p2_text`
 `r bfdr_text`
 `r bfdr_freq_text`
