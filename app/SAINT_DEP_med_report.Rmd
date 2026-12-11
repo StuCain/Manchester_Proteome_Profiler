@@ -105,13 +105,12 @@ params:
 
 header-includes:
    - \usepackage[default]{sourcesanspro}
-   - \usepackage[T1]{fontenc}
-mainfont: SourceSansPro
-  - \usepackage{tgheros}
-  - \renewcommand{\familydefault}{\sfdefault}
-  - \usepackage[T1]{fontenc}
+   - \usepackage[T1]{fontenc}  
+#  - \usepackage{tgheros}
+#  - \renewcommand{\familydefault}{\sfdefault}
+#  - \usepackage[T1]{fontenc}
 
-#mainfont: SourceSansPro
+mainfont: SourceSansPro
 geometry: margin=0.25in
 
 output: 
