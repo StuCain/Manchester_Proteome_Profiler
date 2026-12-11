@@ -36,12 +36,17 @@ RUN Rscript -e 'devtools::install_github("guokai8/VennDetail")'
 RUN Rscript -e "cat('R:', R.version.string, '\n'); cat('Bioconductor:', as.character(BiocManager::version()), '\n'); BiocManager::valid()"
 
 # ---- TinyTeX installation ----
-RUN Rscript -e "install.packages('tinytex', repos='https://cloud.r-project.org'); tinytex::install_tinytex(force = TRUE)"
+RUN Rscript -e "tinytex::install_tinytex(force = TRUE)"
+
 ENV PATH="/root/.TinyTeX/bin/x86_64-linux:$PATH"
-RUN tlmgr update --self
-RUN Rscript -e "tinytex::is_tinytex()"
-#RUN tlmgr install sourcesanspro ly1 bookmark
-RUN cp -r /root/.TinyTeX /home/shiny
+
+RUN tlmgr update --self \
+    && tlmgr install bookmark float
+
+RUN Rscript -e "stopifnot(tinytex::is_tinytex())"
+
+RUN cp -r /root/.TinyTeX /home/shiny \
+    && chown -R shiny:shiny /home/shiny/.TinyTeX
 
 # ---- Clean up default index and copy app ----
 RUN sudo rm /srv/shiny-server/index.html
